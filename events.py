@@ -7,7 +7,7 @@ def call_probability(rank, grudge):
     """선임 집합 확률. 병장은 판정 대신 집합 걸기 선택지가 열린다."""
     if rank == "병장":
         return 0.0
-    return min(0.9, data.CALL_BASE[rank] + data.CALL_K * grudge)
+    return min(data.CALL_MAX, data.CALL_BASE[rank] + data.CALL_K * grudge)
 
 
 def check_success(player, check):
@@ -35,21 +35,26 @@ class EventManager:
     def __init__(self, rng):
         self.rng = rng
 
-    def pick_event(self, rank):
-        pool = [e for e in data.EVENTS if rank in e["ranks"]]
+    def pick_event(self, rank, seen=(), branch=None):
+        """계급과 군에 맞는 이벤트 중 아직 안 본 것을 먼저 고른다."""
+        pool = [e for e in data.EVENTS if rank in e["ranks"]
+                and (branch is None or branch in e.get("branches", [branch]))]
+        fresh = [e for e in pool if e["id"] not in seen]
+        pool = fresh or pool
         return self.rng.choice(pool) if pool else None
 
     def resolve(self, player, event, option_index):
         """선택지 결과를 적용하고 (문장, 변화량)을 돌려준다."""
-        label, changes = event["options"][option_index]
+        label, changes, *rest = event["options"][option_index]
+        result = rest[0] if rest else label
         changes = dict(changes)
         if "check" in event and option_index == 0:
             if self.rng.random() >= check_success(player, event["check"]):
                 changes["hp"] = changes.get("hp", 0) - 5
                 changes["grudge"] = changes.get("grudge", 0) + 5
-                label += " (실패)"
+                result = "해 보려고 했지만 실패했다. 찍힘도가 올랐다."
         player.apply(changes)
-        return label, changes
+        return result, changes
 
     def resolve_branch_event(self, player, ev):
         """군별 고유 이벤트. 성공하면 포상, 실패하면 찍힘도 상승."""

@@ -35,6 +35,13 @@ class Player(Character):
         return min(bonus, key=lambda s: self.stats[s])
 
     def change_stat(self, stat, delta):
+        # 찍힘도는 오를 때 GRUDGE_GAIN배로 더 크게 오르고, 계급이 높을수록 덜 오른다 (내릴 때는 그대로)
+        if stat == "grudge" and delta > 0:
+            scale = data.GRUDGE_RANK_SCALE.get(self.rank, 1.0)
+            delta = max(1, round(delta * data.GRUDGE_GAIN * scale))
+        # 지능, 정신력은 높을수록 덜 오른다. 100에 금방 붙어 버리지 않게
+        elif stat in ("intel", "mental") and delta > 0 and self.stats[stat] >= data.HIGH_STAT:
+            delta = -(-delta // 2)
         self.stats[stat] = max(data.STAT_MIN, min(data.STAT_MAX, self.stats[stat] + delta))
 
     def apply(self, changes):
